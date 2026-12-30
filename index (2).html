@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Care Console — Daily Check-In</title>
+  <style>
+    /* =====================================================================
+       1. DESIGN SYSTEM & CSS VARIABLES
+       ===================================================================== */
+    :root {
+      --bg-base: #0b090b;
+      --bg-elevated: #151214;
+      --bg-surface: #1c1619;
+      --bg-glass: rgba(21, 18, 20, 0.84);
+      --border-subtle: rgba(255, 255, 255, 0.06);
+      --border-active: rgba(232, 155, 184, 0.45);
+      --text-primary: #f5ebf0;
+      --text-secondary: #a8969f;
+      --text-muted: #706068;
+      --accent: #e89bb8;
+      --accent-glow: rgba(232, 155, 184, 0.22);
+      --accent-soft: rgba(232, 155, 184, 0.11);
+      --success: #7dd3a7;
+      --water: #78b7e8;
+      --radius-lg: 22px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* =====================================================================
+       2. RESET & BASE LAYOUT
+       ===================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      overflow-x: hidden;
+      line-height: 1.5;
+    }
+
+    #particle-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 18px 14px 36px;
+    }
+
+    .console-card {
+      width: 100%;
+      max-width: 450px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 22px 18px;
+      box-shadow:
+        0 28px 60px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+      animation: cardEnter 0.7s var(--ease-out) forwards;
+    }
+
+    /* =====================================================================
+       3. TOP BAR & STATUS INDICATOR
+       ===================================================================== */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pulse-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 12px var(--success);
+      animation: softPulse 2.4s ease-in-out infinite;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      color: var(--text-primary);
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      letter-spacing: 0.4px;
+    }
+
+    .sound-btn {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.74rem;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s var(--ease-out);
+    }
+
+    .sound-btn.on {
+      color: var(--accent);
+      border-color: var(--border-active);
+      background: var(--accent-soft);
+    }
+
+    /* =====================================================================
+       4. NAVIGATION TABS
+       ===================================================================== */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #100d0f;
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 20px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 9px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.22s var(--ease-out);
+    }
+
+    .tab-btn.active {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .tab-panel {
+      display: none;
+      animation: fadeSlide 0.35s var(--ease-out) forwards;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* =====================================================================
+       5. GREETING & MOOD GRID
+       ===================================================================== */
+    .greeting-block {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .greeting-block h1 {
+      font-size: 1.32rem;
+      font-weight: 600;
+      letter-spacing: -0.2px;
+      margin-bottom: 6px;
+    }
+
+    .greeting-block p {
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+    }
+
+    .mood-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mood-btn {
+      width: 100%;
+      background: #1a1417;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      transition: transform 0.14s var(--ease-out), border-color 0.22s, background 0.22s, box-shadow 0.22s;
+    }
+
+    .mood-btn:hover {
+      border-color: rgba(232, 155, 184, 0.28);
+      background: #21191d;
+    }
+
+    .mood-btn:active {
+      transform: scale(0.985);
+    }
+
+    .mood-btn.active {
+      border-color: var(--border-active);
+      background: var(--accent-soft);
+      box-shadow: 0 0 22px var(--accent-glow);
+    }
+
+    .mood-btn-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .mood-label {
+      font-size: 0.94rem;
+      font-weight: 500;
+    }
+
+    .mood-sub {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .mood-icon {
+      font-size: 1.25rem;
+      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.3));
+    }
+
+    /* =====================================================================
+       6. RESPONSE CARD & HEALTH TIPS
+       ===================================================================== */
+    .reply-card {
+      margin-top: 18px;
+      background: #181316;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      display: none;
+      animation: fadeSlide 0.4s var(--ease-out) forwards;
+    }
+
+    .reply-card.show {
+      display: block;
+    }
+
+    .reply-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .reply-badge {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      background: var(--accent-soft);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .reply-status {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    .reply-message {
+      font-size: 0.92rem;
+      line-height: 1.58;
+      color: var(--text-primary);
+      margin-bottom: 14px;
+    }
+
+    .tips-panel {
+      background: #1e171b;
+      border-left: 3px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+      padding: 12px 14px;
+    }
+
+    .tips-heading {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .tips-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .tips-list li {
+      font-size: 0.84rem;
+      color: #e4d5dd;
+      padding-left: 14px;
+      position: relative;
+      line-height: 1.45;
+    }
+
+    .tips-list li::before {
+      content: "•";
+      color: var(--accent);
+      position: absolute;
+      left: 0;
+      font-weight: 700;
+    }
+
+    /* =====================================================================
+       7. CUSTOM NOTE COMPOSER (DIRECT TELEGRAM PING)
+       ===================================================================== */
+    .note-section {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .note-label {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .note-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .note-input {
+      flex: 1;
+      background: #110d0f;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .note-input:focus {
+      border-color: var(--border-active);
+    }
+
+    .send-btn {
+      background: var(--accent);
+      color: #160c11;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 0 16px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s, opacity 0.2s;
+    }
+
+    .send-btn:active {
+      transform: scale(0.96);
+    }
+
+    .send-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .note-feedback {
+      margin-top: 7px;
+      font-size: 0.74rem;
+      color: var(--success);
+      min-height: 16px;
+    }
+
+    /* =====================================================================
+       8. BREATHING EXERCISE & HYDRATION TRACKER (TAB 2)
+       ===================================================================== */
+    .relax-card {
+      background: #181316;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 20px 16px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .breath-ring-wrap {
+      position: relative;
+      width: 150px;
+      height: 150px;
+      margin: 14px auto 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .breath-circle {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(232, 155, 184, 0.35), rgba(232, 155, 184, 0.05));
+      border: 1.5px solid rgba(232, 155, 184, 0.55);
+      box-shadow: 0 0 32px rgba(232, 155, 184, 0.18);
+      transition: transform 4s ease-in-out;
+    }
+
+    .breath-circle.inhale {
+      transform: scale(1.65);
+    }
+
+    .breath-circle.hold {
+      transform: scale(1.65);
+    }
+
+    .breath-circle.exhale {
+      transform: scale(1);
+      transition: transform 6s ease-in-out;
+    }
+
+    .breath-phase {
+      position: absolute;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      letter-spacing: 0.3px;
+    }
+
+    .breath-btn {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--border-active);
+      border-radius: 999px;
+      padding: 9px 22px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .breath-btn:hover {
+      background: rgba(232, 155, 184, 0.2);
+    }
+
+    .water-card {
+      background: #181316;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    .water-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .water-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .water-count {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--water);
+    }
+
+    .water-bar-bg {
+      width: 100%;
+      height: 8px;
+      background: #100d0f;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .water-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #5da0d6, #8fd0ff);
+      border-radius: 999px;
+      transition: width 0.35s var(--ease-out);
+    }
+
+    .water-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .water-btn {
+      flex: 1;
+      background: #211a1e;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .water-btn.primary {
+      background: rgba(120, 183, 232, 0.14);
+      border-color: rgba(120, 183, 232, 0.4);
+      color: var(--water);
+    }
+
+    /* =====================================================================
+       9. CARE LOG & STATS (TAB 3)
+       ===================================================================== */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat-box {
+      background: #181316;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--accent);
+      font-family: var(--font-mono);
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .log-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .log-item {
+      background: #181316;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 11px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+    }
+
+    .log-time {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      padding: 28px 12px;
+    }
+
+    .clear-log-btn {
+      margin-top: 14px;
+      width: 100%;
+      background: transparent;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      border-radius: var(--radius-sm);
+      padding: 9px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    .clear-log-btn:hover {
+      color: var(--text-primary);
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+
+    /* =====================================================================
+       10. KEYFRAMES
+       ===================================================================== */
+    @keyframes cardEnter {
+      from { opacity: 0; transform: translateY(16px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes softPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.85); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Background 60fps Particle Canvas -->
+  <canvas id="particle-canvas"></canvas>
+
+  <main class="app-shell">
+    <section class="console-card">
+
+      <!-- Top Header -->
+      <header class="top-bar">
+        <div class="brand-group">
+          <span class="pulse-dot"></span>
+          <div class="brand-text">
+            <span class="brand-title">Care Console</span>
+            <span class="brand-sub" id="live-clock">SYNCED • ONLINE</span>
+          </div>
+        </div>
+        <button class="sound-btn" id="sound-toggle" aria-label="Toggle soft sound">
+          <span id="sound-icon">🔇</span>
+          <span id="sound-text">SOUND</span>
+        </button>
+      </header>
+
+      <!-- Navigation Tabs -->
+      <nav class="tab-bar" role="tablist">
+        <button class="tab-btn active" data-tab="checkin">Check-In</button>
+        <button class="tab-btn" data-tab="relax">Breathe</button>
+        <button class="tab-btn" data-tab="history">Care Log</button>
+      </nav>
+
+      <!-- TAB 1: MOOD CHECK-IN -->
+      <div id="tab-checkin" class="tab-panel active">
+        <div class="greeting-block">
+          <h1 id="greeting-title">Aaj kaisa feel ho raha hai?</h1>
+          <p>Koi bhi button tap kar do — koi pressure nahi hai.</p>
+        </div>
+
+        <div class="mood-grid">
+          <button class="mood-btn" data-mood="Aaj thoda better hai">
+            <div class="mood-btn-left">
+              <span class="mood-label">Aaj thoda better hai</span>
+              <span class="mood-sub">Energy thodi theek lag rahi hai</span>
+            </div>
+            <span class="mood-icon">✨</span>
+          </button>
+
+          <button class="mood-btn" data-mood="Pain ho raha hai">
+            <div class="mood-btn-left">
+              <span class="mood-label">Pain ho raha hai</span>
+              <span class="mood-sub">Cramps, discomfort ya fatigue</span>
+            </div>
+            <span class="mood-icon">🥺</span>
+          </button>
+
+          <button class="mood-btn" data-mood="Mood off hai">
+            <div class="mood-btn-left">
+              <span class="mood-label">Mood off hai</span>
+              <span class="mood-sub">Low feel ho raha hai ya overthinking</span>
+            </div>
+            <span class="mood-icon">🌙</span>
+          </button>
+
+          <button class="mood-btn" data-mood="Bas rest chahiye">
+            <div class="mood-btn-left">
+              <span class="mood-label">Bas rest chahiye</span>
+              <span class="mood-sub">Shaanti aur neend chahiye abhi</span>
+            </div>
+            <span class="mood-icon">🧸</span>
+          </button>
+        </div>
+
+        <!-- Soft Note & Health Tips Card -->
+        <article id="reply-card" class="reply-card">
+          <div class="reply-header">
+            <span class="reply-badge">For You</span>
+            <span id="reply-status" class="reply-status">Ready</span>
+          </div>
+          <p id="reply-message" class="reply-message"></p>
+          <div class="tips-panel">
+            <div class="tips-heading">Health & Comfort Tips</div>
+            <ul id="tips-list" class="tips-list"></ul>
+          </div>
+        </article>
+
+        <!-- Custom Message to Telegram -->
+        <div class="note-section">
+          <label class="note-label" for="custom-note">Kuch aur kehna ho to yahan likh do:</label>
+          <div class="note-row">
+            <input
+              type="text"
+              id="custom-note"
+              class="note-input"
+              placeholder="e.g., chocolate ya chai chahiye..."
+              maxlength="180"
+            />
+            <button id="send-note-btn" class="send-btn">Send</button>
+          </div>
+          <p id="note-feedback" class="note-feedback"></p>
+        </div>
+      </div>
+
+      <!-- TAB 2: BREATHE & HYDRATION -->
+      <div id="tab-relax" class="tab-panel">
+        <div class="relax-card">
+          <h2 style="font-size: 1rem; margin-bottom: 4px;">4-4-6 Calm Breathing</h2>
+          <p style="font-size: 0.8rem; color: var(--text-secondary);">Pain ya stress kam karne ke liye 1 minute saans pe focus karo.</p>
+
+          <div class="breath-ring-wrap">
+            <div id="breath-circle" class="breath-circle"></div>
+            <span id="breath-phase" class="breath-phase">Ready</span>
+          </div>
+
+          <button id="breath-toggle-btn" class="breath-btn">Start Breathing</button>
+        </div>
+
+        <div class="water-card">
+          <div class="water-top">
+            <span class="water-title">Hydration Tracker</span>
+            <span id="water-count" class="water-count">0 / 8 Glasses</span>
+          </div>
+          <div class="water-bar-bg">
+            <div id="water-bar-fill" class="water-bar-fill"></div>
+          </div>
+          <div class="water-actions">
+            <button id="water-reset-btn" class="water-btn">Reset</button>
+            <button id="water-add-btn" class="water-btn primary">+1 Glass Paani</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: CARE LOG & STATS -->
+      <div id="tab-history" class="tab-panel">
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div id="stat-total" class="stat-val">0</div>
+            <div class="stat-label">Total Check-Ins</div>
+          </div>
+          <div class="stat-box">
+            <div id="stat-water" class="stat-val" style="color: var(--water);">0</div>
+            <div class="stat-label">Glasses Today</div>
+          </div>
+        </div>
+
+        <ul id="log-list" class="log-list"></ul>
+        <button id="clear-log-btn" class="clear-log-btn">Clear Local History</button>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    /* =====================================================================
+       1. CONFIGURATION & DATA STORE
+       ===================================================================== */
+    const CONFIG = {
+      telegramToken: "9012860447:AAH04fSnQTz3E1bi3p6FbFGzKMWTpMkPQcc",
+      telegramChatId: "8380731155",
+      storageKeys: {
+        history: "care_console_history_v2",
+        water: "care_console_water_v2"
+      },
+      waterGoal: 8
+    };
+
+    const MOOD_CONTENT = {
+      "Aaj thoda better hai": {
+        reply:
+          "Ye sun kar genuinely acha laga. Phir bhi aaj zyada exertion mat lena — apna pace aaram se rakho.",
+        tips: [
+          "Din bhar thoda-thoda paani ya coconut water peete raho.",
+          "Khana skip mat karna; light aur healthy meal lo (fruits, dal-chawal, ya dry fruits).",
+          "Energy achi hai to 10–15 minute halki walk ya stretching kar sakte ho."
+        ]
+      },
+      "Pain ho raha hai": {
+        reply:
+          "Bina stress ke thoda aaram kar lo. Kuch bhi urgent nahi hai — abhi sabse zaroori sirf tumhara comfort hai.",
+        tips: [
+          "Lower belly ya back pe heating pad ya garam paani ki bottle rakh lo.",
+          "Thoda gunguna paani, adrak chai, ya ajwain-jeera paani peene se cramps mein relief milta hai.",
+          "Thandi cheezein, zyada caffeine (coffee), aur oily/spicy khana abhi avoid karo.",
+          "Agar pain zyada ho to bina hesitation apni doctor ya didi ko bata dena."
+        ]
+      },
+      "Mood off hai": {
+        reply:
+          "Bilkul theek hai agar aaj baat karne ka mann nahi hai. Koi pressure nahi — main yahin hoon jab bhi mann kare.",
+        tips: [
+          "Overthinking se break lene ke liye 'Breathe' tab mein 1 minute calm breathing try karo.",
+          "Thodi der window ke paas baitho ya fresh air mein 5–10 minute walk karo.",
+          "Apni pasand ka light music suno ya dark chocolate ka chhota tukda lo.",
+          "Zyada der social media scroll karne se bacho — wo mood ko aur thaka sakta hai."
+        ]
+      },
+      "Bas rest chahiye": {
+        reply:
+          "Phone side rakh do aur bina kisi guilt ke aaram karo. Neend aur peace poori hone do, baaki sab baad mein dekha ja sakta hai.",
+        tips: [
+          "Sone se 20–30 minute pehle phone screen aur bright light kam kar do.",
+          "Room ko comfortable aur shaant rakho, aur halki chadar odh kar let jao.",
+          "Ek glass paani paas mein rakh lena taaki beech mein uthna na pade.",
+          "Chaho to 20–30 minute ka short power nap le sakte ho."
+        ]
+      }
+    };
+
+    /* =====================================================================
+       2. SOUND ENGINE (ZERO-DEPENDENCY WEB AUDIO CHIME)
+       ===================================================================== */
+    const SoundEngine = {
+      enabled: false,
+      ctx: null,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+      },
+
+      playChime(freq = 528) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.12, now + 0.35);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.06, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.72);
+      }
+    };
+
+    /* =====================================================================
+       3. 60FPS AMBIENT PARTICLE CANVAS
+       ===================================================================== */
+    function initParticles() {
+      const canvas = document.getElementById("particle-canvas");
+      const ctx = canvas.getContext("2d");
+      let width = 0;
+      let height = 0;
+      const particles = [];
+      const PARTICLE_COUNT = 38;
+
+      function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      }
+
+      function createParticle() {
+        return {
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: Math.random() * 1.8 + 0.5,
+          vx: (Math.random() - 0.5) * 0.25,
+          vy: -(Math.random() * 0.3 + 0.08),
+          alpha: Math.random() * 0.45 + 0.12
+        };
+      }
+
+      resize();
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        particles.push(createParticle());
+      }
+
+      window.addEventListener("resize", resize);
+
+      function render() {
+        ctx.clearRect(0, 0, width, height);
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+
+          if (p.y < -10) {
+            p.y = height + 10;
+            p.x = Math.random() * width;
+          }
+          if (p.x < -10) p.x = width + 10;
+          if (p.x > width + 10) p.x = -10;
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(232, 155, 184, ${p.alpha})`;
+          ctx.fill();
+        }
+        requestAnimationFrame(render);
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    /* =====================================================================
+       4. TELEGRAM DISPATCHER
+       ===================================================================== */
+    async function sendTelegramAlert(text) {
+      try {
+        const res = await fetch(
+          `https://api.telegram.org/bot${CONFIG.telegramToken}/sendMessage`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              chat_id: CONFIG.telegramChatId,
+              text
+            })
+          }
+        );
+        return res.ok;
+      } catch {
+        return false;
+      }
+    }
+
+    /* =====================================================================
+       5. STORAGE & UI RENDERERS
+       ===================================================================== */
+    function getHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(CONFIG.storageKeys.history) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function addHistoryEntry(mood) {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const dateStr = now.toLocaleDateString([], { day: "numeric", month: "short" });
+      const list = getHistory();
+      list.unshift({ mood, time: `${dateStr}, ${timeStr}` });
+      localStorage.setItem(CONFIG.storageKeys.history, JSON.stringify(list.slice(0, 20)));
+      renderHistory();
+    }
+
+    function getWaterCount() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CONFIG.storageKeys.water) || "null");
+        const today = new Date().toDateString();
+        if (saved && saved.date === today) return saved.count;
+        return 0;
+      } catch {
+        return 0;
+      }
+    }
+
+    function setWaterCount(count) {
+      const clamped = Math.max(0, Math.min(CONFIG.waterGoal, count));
+      localStorage.setItem(
+        CONFIG.storageKeys.water,
+        JSON.stringify({ date: new Date().toDateString(), count: clamped })
+      );
+      renderWater();
+    }
+
+    function renderWater() {
+      const count = getWaterCount();
+      const pct = (count / CONFIG.waterGoal) * 100;
+      document.getElementById("water-count").textContent = `${count} / ${CONFIG.waterGoal} Glasses`;
+      document.getElementById("water-bar-fill").style.width = `${pct}%`;
+      document.getElementById("stat-water").textContent = count;
+    }
+
+    function renderHistory() {
+      const list = getHistory();
+      document.getElementById("stat-total").textContent = list.length;
+      const ul = document.getElementById("log-list");
+
+      if (list.length === 0) {
+        ul.innerHTML = `<li class="empty-state">Abhi koi check-in save nahi hai.</li>`;
+        return;
+      }
+
+      ul.innerHTML = list
+        .map(
+          (item) => `
+            <li class="log-item">
+              <span>${item.mood}</span>
+              <span class="log-time">${item.time}</span>
+            </li>
+          `
+        )
+        .join("");
+    }
+
+    function updateClockAndGreeting() {
+      const now = new Date();
+      const hours = now.getHours();
+      const timeText = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      document.getElementById("live-clock").textContent = `${timeText} • ONLINE`;
+
+      const greetingEl = document.getElementById("greeting-title");
+      if (hours >= 5 && hours < 12) {
+        greetingEl.textContent = "Good morning — aaj kaisa feel ho raha hai?";
+      } else if (hours >= 12 && hours < 17) {
+        greetingEl.textContent = "Aaj kaisa feel ho raha hai?";
+      } else if (hours >= 17 && hours < 22) {
+        greetingEl.textContent = "Shaam kaisi ja rahi hai?";
+      } else {
+        greetingEl.textContent = "Abhi tak jaag rahi ho? Kaisa feel hai?";
+      }
+    }
+
+    /* =====================================================================
+       6. BREATHING TIMER CONTROLLER (4-4-6)
+       ===================================================================== */
+    let breathTimer = null;
+    let breathRunning = false;
+
+    function stopBreathing() {
+      breathRunning = false;
+      clearTimeout(breathTimer);
+      const circle = document.getElementById("breath-circle");
+      circle.className = "breath-circle";
+      document.getElementById("breath-phase").textContent = "Ready";
+      document.getElementById("breath-toggle-btn").textContent = "Start Breathing";
+    }
+
+    function runBreathCycle() {
+      if (!breathRunning) return;
+      const circle = document.getElementById("breath-circle");
+      const phase = document.getElementById("breath-phase");
+
+      // Inhale 4s
+      circle.className = "breath-circle inhale";
+      phase.textContent = "Inhale (4s)";
+      SoundEngine.playChime(440);
+
+      breathTimer = setTimeout(() => {
+        if (!breathRunning) return;
+        // Hold 4s
+        circle.className = "breath-circle hold";
+        phase.textContent = "Hold (4s)";
+
+        breathTimer = setTimeout(() => {
+          if (!breathRunning) return;
+          // Exhale 6s
+          circle.className = "breath-circle exhale";
+          phase.textContent = "Exhale (6s)";
+          SoundEngine.playChime(330);
+
+          breathTimer = setTimeout(runBreathCycle, 6000);
+        }, 4000);
+      }, 4000);
+    }
+
+    /* =====================================================================
+       7. EVENT BINDINGS & INITIALIZATION
+       ===================================================================== */
+    document.addEventListener("DOMContentLoaded", () => {
+      initParticles();
+      updateClockAndGreeting();
+      setInterval(updateClockAndGreeting, 30000);
+      renderHistory();
+      renderWater();
+
+      // Sound Toggle
+      const soundBtn = document.getElementById("sound-toggle");
+      soundBtn.addEventListener("click", () => {
+        SoundEngine.enabled = !SoundEngine.enabled;
+        soundBtn.classList.toggle("on", SoundEngine.enabled);
+        document.getElementById("sound-icon").textContent = SoundEngine.enabled ? "🔊" : "🔇";
+        document.getElementById("sound-text").textContent = SoundEngine.enabled ? "ON" : "SOUND";
+        if (SoundEngine.enabled) SoundEngine.playChime(528);
+      });
+
+      // Tab Switching
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById(`tab-${target}`).classList.add("active");
+          SoundEngine.playChime(490);
+        });
+      });
+
+      // Mood Selection
+      const replyCard = document.getElementById("reply-card");
+      const replyMessage = document.getElementById("reply-message");
+      const tipsList = document.getElementById("tips-list");
+      const replyStatus = document.getElementById("reply-status");
+
+      document.querySelectorAll(".mood-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          document.querySelectorAll(".mood-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          SoundEngine.playChime(528);
+
+          const mood = btn.dataset.mood;
+          const content = MOOD_CONTENT[mood];
+
+          replyMessage.textContent = content.reply;
+          tipsList.innerHTML = content.tips.map((t) => `<li>${t}</li>`).join("");
+          replyStatus.textContent = "Sending...";
+          replyCard.classList.add("show");
+
+          addHistoryEntry(mood);
+
+          const timeStr = new Date().toLocaleString("en-IN");
+          const ok = await sendTelegramAlert(`Mood Update: ${mood}\nTime: ${timeStr}`);
+          replyStatus.textContent = ok ? "Delivered quietly" : "Saved locally";
+        });
+      });
+
+      // Custom Note Sender
+      const noteInput = document.getElementById("custom-note");
+      const sendNoteBtn = document.getElementById("send-note-btn");
+      const noteFeedback = document.getElementById("note-feedback");
+
+      async function handleSendNote() {
+        const text = noteInput.value.trim();
+        if (!text) return;
+
+        sendNoteBtn.disabled = true;
+        noteFeedback.style.color = "var(--text-secondary)";
+        noteFeedback.textContent = "Sending note...";
+
+        const timeStr = new Date().toLocaleString("en-IN");
+        const ok = await sendTelegramAlert(`Custom Note: "${text}"\nTime: ${timeStr}`);
+
+        if (ok) {
+          SoundEngine.playChime(620);
+          noteFeedback.style.color = "var(--success)";
+          noteFeedback.textContent = "Message quietly bhej diya gaya.";
+          noteInput.value = "";
+        } else {
+          noteFeedback.style.color = "var(--accent)";
+          noteFeedback.textContent = "Network issue — baad mein try karein.";
+        }
+
+        sendNoteBtn.disabled = false;
+      }
+
+      sendNoteBtn.addEventListener("click", handleSendNote);
+      noteInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") handleSendNote();
+      });
+
+      // Breathing Controls
+      document.getElementById("breath-toggle-btn").addEventListener("click", () => {
+        if (breathRunning) {
+          stopBreathing();
+        } else {
+          breathRunning = true;
+          document.getElementById("breath-toggle-btn").textContent = "Stop";
+          runBreathCycle();
+        }
+      });
+
+      // Hydration Controls
+      document.getElementById("water-add-btn").addEventListener("click", () => {
+        setWaterCount(getWaterCount() + 1);
+        SoundEngine.playChime(587);
+      });
+      document.getElementById("water-reset-btn").addEventListener("click", () => {
+        setWaterCount(0);
+      });
+
+      // Clear History
+      document.getElementById("clear-log-btn").addEventListener("click", () => {
+        localStorage.removeItem(CONFIG.storageKeys.history);
+        renderHistory();
+      });
+    });
+  </script>
+</body>
+</html>
